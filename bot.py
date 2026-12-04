@@ -30,6 +30,7 @@ if not folder:
 folder_id = folder[0]
 
 lock = asyncio.Lock()  # ek time par ek video, taaki numbering sahi rahe
+last_number = None  # memory me cache, har upload par MEGA se dobara na poochna pade
 
 
 def next_count() -> int:
@@ -75,12 +76,16 @@ async def handler(event):
         path = None
         try:
             await status.edit("Download ho raha hai...")
-            count = await asyncio.to_thread(next_count)
+            global last_number
+            if last_number is None:
+                last_number = await asyncio.to_thread(next_count) - 1
+            count = last_number + 1
             new_name = f"{count}_{original_name(msg)}"
             path = os.path.join(DOWNLOAD_DIR, new_name)
             await client.download_media(msg, file=path)
             await status.edit(f"MEGA par upload ho raha hai: {new_name}")
             await asyncio.to_thread(m.upload, path, folder_id)
+            last_number = count
             await status.edit(f"✅ Uploaded {count}\n{new_name}")
         except Exception as e:
             await status.edit(f"❌ Error: {e}")
