@@ -116,7 +116,8 @@ async def handler(event):
     last_activity = time.time()
     status = await event.reply("⏳ Queue me hai...")
     async with download_lock:
-        path = os.path.join(DOWNLOAD_DIR, uuid.uuid4().hex)
+        ext = (msg.file.ext if msg.file and msg.file.ext else None) or ".mp4"
+        path = os.path.join(DOWNLOAD_DIR, uuid.uuid4().hex + ext)
         try:
             # Limit poori hone wali ho to pehle upload karo, disk khali hone ka wait karo
             if disk_used() > 0 and disk_used() + size > MAX_BATCH_BYTES:
@@ -126,7 +127,10 @@ async def handler(event):
                         force_upload = True
                     await asyncio.sleep(3)
             await status.edit("⬇️ Download ho raha hai...")
-            await client.download_media(msg, file=path)
+            saved = await client.download_media(msg, file=path)
+            if not saved or not os.path.exists(saved):
+                raise RuntimeError("file save nahi hui")
+            path = saved
             ready.append({"path": path, "name": original_name(msg), "status": status, "size": size})
             await status.edit("✅ Download ho gaya, upload ka wait...")
         except Exception as e:
